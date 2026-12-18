@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Floating Sky Island Diorama</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M6 30h52L34 60z' fill='%23786e6a'/%3E%3Cellipse cx='32' cy='28' rx='27' ry='8' fill='%2362ab4f'/%3E%3Cpath d='M22 24V14h14v10z' fill='%23a0663f'/%3E%3Cpath d='M19 15l10-8 10 8z' fill='%23b6533e'/%3E%3C/svg%3E">
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
@@ -393,7 +394,12 @@ const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0xc4d9ef, 0.0082);
 
 const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.2, 260);
-const initScale = (window.innerWidth / Math.max(1, window.innerHeight)) < 0.85 ? 1.55 : 1.0;
+// Pull the camera back on portrait screens so the island stays framed horizontally
+function aspectPull() {
+  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  return aspect >= 1.1 ? 1.0 : Math.min(2.1, Math.pow(1.1 / aspect, 0.85));
+}
+const initScale = aspectPull();
 camera.position.set(22 * initScale, 13.5 * initScale, 25 * initScale);
 
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -402,7 +408,7 @@ controls.dampingFactor = 0.055;
 controls.autoRotate = true;
 controls.autoRotateSpeed = 0.35;
 controls.minDistance = 8.5;
-controls.maxDistance = 72;
+controls.maxDistance = 85;
 controls.maxPolarAngle = Math.PI * 0.88;
 controls.minPolarAngle = 0.12;
 controls.target.set(0, 0.6, 0);
@@ -691,9 +697,11 @@ function buildMainIsland() {
       const strata = Math.sin(v * 16.0 + a * 2.0) * 0.22 * (1 - v);
       const rad = Math.max(0.08, rimR * taper + crag * Math.sin(v * Math.PI) + strata);
       const depth = -9.6 * Math.pow(v, 1.18) + (fbm2(Math.cos(a) * 3, v * 3, 2) - 0.5) * 0.5 * v;
-      const x = Math.cos(a) * rad;
-      const z = Math.sin(a) * rad;
-      underPos.push(x, ir === 0 ? rimY : depth + rimY * (1 - v), z);
+      // Ring 0 flares just outside the grass lip so no sky seam shows through
+      const rr = ir === 0 ? rimR * 1.025 : rad;
+      const x = Math.cos(a) * rr;
+      const z = Math.sin(a) * rr;
+      underPos.push(x, ir === 0 ? rimY + 0.02 : depth + rimY * (1 - v), z);
 
       const c = new THREE.Color();
       if (v < 0.20) c.copy(cDirtRim).lerp(cRockWarm, v / 0.20);
@@ -1914,8 +1922,7 @@ let camAnim = null;
 function flyToPreset(name) {
   const p = PRESETS[name];
   if (!p) return;
-  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
-  const pull = aspect < 0.85 ? 1.55 : 1.0;
+  const pull = aspectPull();
   const endPos = p.target.clone().add(p.pos.clone().sub(p.target).multiplyScalar(pull));
   camAnim = {
     startPos: camera.position.clone(),
